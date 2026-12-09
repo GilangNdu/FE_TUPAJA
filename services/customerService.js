@@ -59,8 +59,8 @@ export async function getCustomerMenu() {
   const result = await apiFetch("/menu");
   if (!result.status) throw new Error(result.message || "Gagal memuat menu");
   const data = result.data; // { table, popularMenu, menu }
-  // urutkan dari menu paling lama supaya kategori pertama = Nasi Goreng
-  data.menu = [...(data.menu || [])].sort((a, b) => a.id - b.id);
+  // ikuti urutan menu dari BE (urutannya diatur oleh tim BE)
+  data.menu = data.menu || [];
   return data;
 }
 

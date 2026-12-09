@@ -109,7 +109,8 @@ export async function deleteCategory(id) {
 /* ===== MENU (ADMIN) ===== */
 export async function getMenusAdmin() {
   const result = await apiFetch("/admin/menu");
-  return urutLama(result.data.menu);
+  // ikuti urutan dari BE (urutannya diatur oleh tim BE)
+  return result.data.menu;
 }
 
 export function createMenuForm(formData) {
@@ -133,7 +134,8 @@ export async function deleteMenu(id) {
 /* ===== STOK (ADMIN) ===== */
 export async function getStocksAdmin() {
   const result = await apiFetch("/admin/stock");
-  return urutLama(result.data, "menuId");
+  // ikuti urutan dari BE (sama dengan urutan menu)
+  return result.data;
 }
 
 export async function updateStockAdmin(menuId, jumlahStok) {
