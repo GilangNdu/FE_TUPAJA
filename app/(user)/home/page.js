@@ -245,7 +245,6 @@ function HomeContent({ showClosedInitially = false }) {
               <PopularMenu
                 styles={styles}
                 items={popularMenus}
-                onAdd={addToCart}
               />
             )}
 

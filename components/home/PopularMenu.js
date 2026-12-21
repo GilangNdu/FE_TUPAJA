@@ -2,7 +2,8 @@ function formatRupiah(value) {
   return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
 }
 
-export default function PopularMenu({ styles, items, onAdd }) {
+// Menu Populer hanya untuk dilihat; pemesanan lewat daftar Menu di bawah
+export default function PopularMenu({ styles, items }) {
   return (
     <>
       <div className={styles.sectionTitle}>
@@ -31,16 +32,6 @@ export default function PopularMenu({ styles, items, onAdd }) {
               <div className={styles.price}>{formatRupiah(product.price)}</div>
             )}
 
-            <button
-              disabled={product.soldOut}
-              style={product.soldOut ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
-              className={styles.addButton}
-              type="button"
-              aria-label={`Tambah ${product.name}`}
-              onClick={() => !product.soldOut && onAdd(product)}
-            >
-              <i className="fa-solid fa-plus" />
-            </button>
           </article>
         ))}
       </div>
