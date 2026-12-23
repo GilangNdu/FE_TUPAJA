@@ -11,6 +11,8 @@ export const metadata = {
   // ikon & mode aplikasi saat ditambahkan ke layar utama HP (iPhone/Android)
   appleWebApp: { capable: true, title: "Tupaja Admin", statusBarStyle: "default" },
   icons: { apple: "/apple-touch-icon.png" },
+  // verifikasi Google Search Console
+  verification: { google: "RF9vZfZEGv3tLZynznP79VC9No0KQHFUFMPeTIEFg3w" },
 };
 
 export const viewport = {
