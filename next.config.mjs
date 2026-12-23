@@ -12,6 +12,20 @@ const nextConfig = {
   devIndicators: false,
   // proxy ke backend: browser memanggil /backend/..., server Next yang meneruskan ke BACKEND_URL
   // (menghindari CORS & halaman peringatan ngrok). Isi BACKEND_URL di .env.local / Vercel.
+  // header keamanan dasar untuk semua halaman
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const be = process.env.BACKEND_URL;
     if (!be) return [];

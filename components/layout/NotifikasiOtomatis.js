@@ -35,9 +35,8 @@ export default function NotifikasiOtomatis() {
 
     const daftar = () =>
       aktifkanNotifikasi()
-        .then((token) => {
+        .then(() => {
           sessionStorage.setItem("warungTupaja_fcmTerdaftar", "1");
-          console.log("FCM Token (kirim ke tim BE bila perlu):", token);
         })
         .catch((e) => console.warn("Notifikasi Firebase belum aktif:", e.message));
 
