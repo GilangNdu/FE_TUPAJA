@@ -7,7 +7,7 @@ import { StoreProvider } from "@/lib/store";
 
 export const metadata = {
   title: "Warung Tupaja",
-  description: "Aplikasi pemesanan (pelanggan) dan admin Warung Tupaja",
+  description: "Pesan makanan dan minuman di Warung Tupaja dengan scan QR meja.",
   // ikon & mode aplikasi saat ditambahkan ke layar utama HP (iPhone/Android)
   appleWebApp: { capable: true, title: "Tupaja Admin", statusBarStyle: "default" },
   icons: { apple: "/apple-touch-icon.png" },
