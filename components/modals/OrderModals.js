@@ -6,8 +6,11 @@ import FoodImage from "@/components/ui/FoodImage";
 import Logo from "@/components/ui/Logo";
 import { Modal } from "@/components/ui/Modal";
 import { INFO_WARUNG } from "@/lib/data";
-import { rupiah } from "@/lib/format";
+import { pad2, rupiah } from "@/lib/format";
 import { totalPesanan, useStore } from "@/lib/store";
+import StrukThermal from "@/components/StrukThermal";
+import { useKategoriMenu } from "@/hooks/useKategoriMenu";
+import { cetakBluetooth, printerTersambung } from "@/lib/printerBluetooth";
 function Baris({ kiri, kanan, bold }) {
   return (
     <div className={`flex justify-between text-[10.5px] ${bold ? "font-bold" : ""}`}>
@@ -20,7 +23,7 @@ function KepalaPesanan({ p }) {
   return (
     <div className="flex justify-between">
       <div>
-        <p className="text-[11px] font-bold">No Meja {p.meja.toString().padStart(2, "0")}</p>
+        <p className="text-[11px] font-bold">No Meja {pad2(p.meja)}</p>
         <p className="text-[8.5px] text-teks-muda">{p.tanggal}</p>
       </div>
       <div className="text-right">
@@ -33,6 +36,7 @@ function KepalaPesanan({ p }) {
 /* ===== Modal Detail Pesanan ===== */
 export function DetailPesananModal({ pesanan, onClose, onCetak }) {
   const { menu } = useStore();
+  const petaKategori = useKategoriMenu(!!pesanan);
   if (!pesanan) return null;
   const p = pesanan;
   return (
@@ -61,7 +65,9 @@ export function DetailPesananModal({ pesanan, onClose, onCetak }) {
                   <p className="text-[10px] font-bold">{it.nama}</p>
                   <span className="text-[10px]">x {it.jumlah}</span>
                 </div>
-                <p className="text-[8px] text-teks-muda">Kategori : {it.kategori}</p>
+                <p className="text-[8px] text-teks-muda">
+                  Kategori : {it.kategori && it.kategori !== "-" ? it.kategori : petaKategori[it.menuId] ?? "-"}
+                </p>
                 <p className="text-[8.5px]">Catatan : {it.catatan || "-"}</p>
                 <p className="text-right text-[10px] font-bold">{rupiah(it.harga, false)}</p>
               </div>
@@ -84,11 +90,33 @@ export function DetailPesananModal({ pesanan, onClose, onCetak }) {
 }
 /* ===== Modal Struk Pesanan (otomatis membuka dialog print) ===== */
 export function StrukModal({ pesanan, onClose }) {
+  const petaKategori = useKategoriMenu(!!pesanan);
+  // Saat dicetak, yang keluar adalah struk thermal 58 mm (bukan tampilan modal)
   useEffect(() => {
     if (!pesanan) return;
+    // Printer Bluetooth tersambung -> langsung cetak tanpa jendela print
+    if (printerTersambung()) {
+      cetakBluetooth(pesanan).catch(() => {});
+      return;
+    }
+    document.body.classList.add("mencetak-struk");
+    const selesai = () => document.body.classList.remove("mencetak-struk");
+    window.addEventListener("afterprint", selesai);
     const t = setTimeout(() => window.print(), 500);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", selesai);
+      selesai();
+    };
   }, [pesanan]);
+  function cetakUlang() {
+    if (printerTersambung()) {
+      cetakBluetooth(pesanan).catch(() => {});
+      return;
+    }
+    document.body.classList.add("mencetak-struk");
+    window.print();
+  }
   if (!pesanan) return null;
   const p = pesanan;
   return (
@@ -117,7 +145,9 @@ export function StrukModal({ pesanan, onClose }) {
               <span className="font-bold">{it.nama}</span>
               <span>x {it.jumlah}</span>
             </div>
-            <p className="text-[8px] text-teks-muda">Kategori : {it.kategori}</p>
+            <p className="text-[8px] text-teks-muda">
+                  Kategori : {it.kategori && it.kategori !== "-" ? it.kategori : petaKategori[it.menuId] ?? "-"}
+                </p>
             <p className="text-[8.5px]">Catatan : {it.catatan || "-"}</p>
             <p className="text-right text-[10px] font-bold">{rupiah(it.harga, false)}</p>
           </div>
@@ -133,6 +163,12 @@ export function StrukModal({ pesanan, onClose }) {
       <p className="px-6 py-3 text-center text-[8.5px] leading-snug">
         Terima kasih telah berbelanja, kami menerima setiap kritik dan saran bisa langsung disampaikan ke penjual
       </p>
+      <div className="no-print px-3.5 pb-3">
+        <Button className="w-full py-1.5 text-[11px]" onClick={cetakUlang}>
+          <Printer className="h-4 w-4" /> Cetak Lagi
+        </Button>
+      </div>
+      <StrukThermal pesanan={p} />
     </Modal>
   );
 }

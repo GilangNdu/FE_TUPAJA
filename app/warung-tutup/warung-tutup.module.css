@@ -240,3 +240,18 @@
 .logoShimmer {
   display: none;
 }
+
+/* Di HP: tampil penuh satu layar, tanpa bingkai */
+@media (max-width: 600px) {
+  .page {
+    padding: 0;
+    background: var(--bg-white);
+  }
+  .mobileFrame {
+    width: 100vw;
+    height: 100dvh;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

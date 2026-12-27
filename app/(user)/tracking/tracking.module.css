@@ -742,3 +742,38 @@
 .btnKembaliMenu::after {
   display: none;
 }
+
+.btnPesanLagi {
+  margin-top: 18px;
+  padding: 10px 28px;
+  border-radius: 10px;
+  background: #ff8a1f;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.infoKasir {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #8a5a00;
+  background: #fff4dc;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+/* Di HP: tampil penuh satu layar, tanpa bingkai */
+@media (max-width: 600px) {
+  .page {
+    padding: 0;
+    background: var(--bg-white);
+  }
+  .mobileFrame {
+    width: 100vw;
+    height: 100dvh;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

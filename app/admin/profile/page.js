@@ -1,34 +1,82 @@
 "use client";
-import { ArrowLeft, CircleCheck, CircleUserRound, LogOut } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleUserRound, LogOut, Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/Modal";
-import { useStore } from "@/lib/store";
+import PrinterBluetooth from "@/components/layout/PrinterBluetooth";
+import { changePassword, getProfile, logoutAdmin, updateProfile } from "@/services/adminService";
+import { cetakOtomatisAktif, setCetakOtomatis } from "@/lib/cetakOtomatis";
+import { useIsClient } from "@/hooks/useIsClient";
+
 export default function ProfilePage() {
   const router = useRouter();
-  const { admin, ubahPassword } = useStore();
+  const [admin, setAdmin] = useState(null); // data profil dari backend
+  const [username, setUsername] = useState(null); // null = belum diedit
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
   const [konfirmasi, setKonfirmasi] = useState("");
   const [error, setError] = useState("");
   const [berhasil, setBerhasil] = useState(false);
   const [logout, setLogout] = useState(false);
-  function simpan() {
+  const isClient = useIsClient();
+  const [pilihanCetak, setCetakAuto] = useState(null);
+  const cetakAuto = pilihanCetak ?? (isClient ? cetakOtomatisAktif() : true);
+
+  // Muat profil dari backend
+  useEffect(() => {
+    async function muat() {
+      try {
+        setAdmin(await getProfile());
+      } catch (e) {
+        console.error(e);
+        setError("Gagal memuat profil.");
+      }
+    }
+    muat();
+  }, []);
+
+  // Simpan perubahan username dan/atau password (validasi akhir oleh backend)
+  async function simpan() {
     setError("");
-    if (!lama || !baru || !konfirmasi) return setError("Semua kolom password wajib diisi.");
-    if (lama !== admin.password) return setError("Password lama salah.");
-    if (baru.length < 8) return setError("Password baru minimal 8 karakter.");
-    if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
-    ubahPassword(baru);
-    setLama("");
-    setBaru("");
-    setKonfirmasi("");
-    setBerhasil(true);
-    setTimeout(() => setBerhasil(false), 2000);
+    const namaBaru = (username ?? admin?.username ?? "").trim();
+    const ubahNama = username !== null && namaBaru !== (admin?.username ?? "");
+    const ubahPassword = !!(lama || baru || konfirmasi);
+
+    if (!ubahNama && !ubahPassword) return setError("Belum ada perubahan.");
+    if (ubahNama && namaBaru.length < 3) return setError("Username minimal 3 karakter.");
+    if (ubahPassword) {
+      if (!lama || !baru || !konfirmasi) return setError("Semua kolom password wajib diisi.");
+      if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
+    }
+    try {
+      if (ubahNama) {
+        const data = await updateProfile(namaBaru);
+        setAdmin((a) => ({ ...a, ...(data || {}), username: data?.username ?? namaBaru }));
+        setUsername(null);
+      }
+      if (ubahPassword) {
+        await changePassword({ oldPassword: lama, newPassword: baru, confirmPassword: konfirmasi });
+        setLama("");
+        setBaru("");
+        setKonfirmasi("");
+      }
+      setBerhasil(true);
+      setTimeout(() => setBerhasil(false), 2000);
+    } catch (e) {
+      console.error(e);
+      setError(typeof e.message === "string" ? e.message : "Gagal menyimpan perubahan.");
+    }
   }
+
+  // Logout: hapus token lalu ke halaman login
+  function prosesLogout() {
+    logoutAdmin();
+    router.replace("/login");
+  }
+
   return (
     <main className="min-h-dvh bg-cream">
       {/* Header krem */}
@@ -49,7 +97,15 @@ export default function ProfilePage() {
       <div className="anim-sheet stagger -mt-6 min-h-[70dvh] rounded-t-[24px] bg-white pb-10">
         <section className="px-6 pt-5 pb-5">
           <h2 className="mb-3 text-[12px] font-bold">Informasi Akun</h2>
-          <Input label="Username" value={admin.username === "admin" ? "Admin" : admin.username} readOnly />
+          <Input
+            label="Username"
+            value={username ?? admin?.username ?? ""}
+            placeholder={admin ? "" : "Memuat..."}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <p className="mt-1 text-[9.5px] text-teks-muda">
+            Ubah username lalu tekan Simpan Perubahan di bawah.
+          </p>
         </section>
 
         <hr className="border-t-[6px] border-gray-100" />
@@ -77,6 +133,38 @@ export default function ProfilePage() {
 
         <hr className="border-t-[6px] border-gray-100" />
 
+        <section className="px-6 pt-4">
+          {/* Menu "Kelola Meja & QR Code" disembunyikan sampai BE menyediakan /admin/tables.
+              Halamannya tetap ada di app/admin/meja/page.js. */}
+          <button
+            type="button"
+            onClick={() => {
+              setCetakOtomatis(!cetakAuto);
+              setCetakAuto(!cetakAuto);
+            }}
+            className="flex w-full items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-left text-[12px] font-bold"
+          >
+            <span className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              <span>
+                Cetak Struk Otomatis
+                <span className="block text-[9px] font-normal text-teks-muda">
+                  Saat pembayaran QRIS masuk & setelah validasi tunai
+                </span>
+              </span>
+            </span>
+            <span
+              className={`relative h-5 w-9 shrink-0 rounded-full transition ${cetakAuto ? "bg-brand" : "bg-gray-300"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${cetakAuto ? "left-[18px]" : "left-0.5"}`}
+              />
+            </span>
+          </button>
+
+          <PrinterBluetooth />
+        </section>
+
         <section className="px-6 pt-6">
           <Button variant="merah" className="w-full py-2.5" onClick={() => setLogout(true)}>
             Logout
@@ -98,7 +186,7 @@ export default function ProfilePage() {
         }
         confirmText="Logout"
         onCancel={() => setLogout(false)}
-        onConfirm={() => router.replace("/login")}
+        onConfirm={prosesLogout}
       />
     </main>
   );

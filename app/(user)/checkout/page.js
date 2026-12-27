@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addOrder } from "../../../services/orderStorage";
+import { createOrder } from "@/services/customerService";
 import styles from "./checkout.module.css";
 import { ClientOnly, bacaStorage } from "../../../hooks/useIsClient";
 
@@ -23,7 +23,7 @@ export default function CheckoutPage() {
 function CheckoutContent() {
   const router = useRouter();
 
-  // data langsung dibaca dari localStorage (komponen ini hanya jalan di browser)
+
   const [cart] = useState(() => {
     const savedCart = bacaStorage("warungTupaja_cart", []);
     return Array.isArray(savedCart) ? savedCart : [];
@@ -36,7 +36,8 @@ function CheckoutContent() {
   );
   const [showModal, setShowModal] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
-  const [orderId, setOrderId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const totalItems = cart.reduce(
     (total, item) => total + Number(item.quantity || 0),
@@ -49,39 +50,76 @@ function CheckoutContent() {
     0
   );
 
-  function simpanPesanan() {
-    const pesanan = addOrder({
-      nama,
-      items: cart.map((item) => ({ ...item })),
-      total: totalPrice,
-      metodePembayaran,
-      tipePemesanan,
-      catatan,
-      pembayaran: "Belum Dibayar",
-      tanggal: new Date().toLocaleString("id-ID"),
-    });
+  async function kirimPesanan() {
+    setSubmitting(true);
+    setError("");
 
-    setOrderId(pesanan.id);
-    return pesanan;
+    try {
+      const data = await createOrder({
+       
+        customerName: nama.trim(),
+        note: catatan || "",
+        paymentMethod: metodePembayaran === "QRIS" ? "QRIS" : "CASH",
+        orderType:
+          tipePemesanan === "Dibungkus" ? "Dibungkus" : "Makan_Ditempat",
+        items: cart.map((item) => ({
+          menuId: item.id,
+          quantity: Number(item.quantity || 0),
+        })),
+      });
+
+      
+      localStorage.setItem("warungTupaja_lastOrder", JSON.stringify({ id: data.id, queue: data.queue, total: data.total }));
+      // catat metode bayar tiap pesanan (dipakai halaman Detail Pesanan untuk tombol batal)
+      try {
+        const metode = JSON.parse(localStorage.getItem("warungTupaja_metodeBayar") || "{}");
+        metode[data.id] = metodePembayaran === "QRIS" ? "QRIS" : "CASH";
+        localStorage.setItem("warungTupaja_metodeBayar", JSON.stringify(metode));
+      } catch {}
+      if (data.payment) {
+        localStorage.setItem(
+          "warungTupaja_lastPayment",
+          JSON.stringify(data.payment)
+        );
+      }
+
+      return data;
+    } catch (err) {
+      setError(err.message || "Gagal membuat pesanan. Coba lagi.");
+      setShowModal(false);
+      return null;
+    } finally {
+      setSubmitting(false);
+    }
   }
 
+  // Pesan peringatan di dalam aplikasi (pengganti alert bawaan browser)
+  const [peringatan, setPeringatan] = useState("");
+
   function handleKonfirmasi() {
-    if (!nama.trim()) {
-      alert("Mohon isi Nama Pelanggan terlebih dahulu!");
+    const namaTrim = nama.trim();
+
+    if (!namaTrim) {
+      setPeringatan("Mohon isi Nama Pelanggan terlebih dahulu!");
+      return;
+    }
+
+    if (namaTrim.length < 3 || namaTrim.length > 50) {
+      setPeringatan("Nama Pelanggan harus 3-50 karakter!");
       return;
     }
 
     if (cart.length === 0) {
-      alert("Keranjang masih kosong!");
-      router.push("/cart");
+      setPeringatan("Keranjang masih kosong!");
       return;
     }
 
     setShowModal(true);
   }
 
-  function handleYa() {
-    const pesanan = simpanPesanan();
+  async function handleYa() {
+    const pesanan = await kirimPesanan();
+    if (!pesanan) return;
 
     localStorage.removeItem("warungTupaja_catatan");
     setCatatan("");
@@ -148,6 +186,12 @@ function CheckoutContent() {
                     {!nama.trim() && (
                       <span className={styles.errorText}>
                         *wajib diisi
+                      </span>
+                    )}
+
+                    {nama.trim() && (nama.trim().length < 3 || nama.trim().length > 50) && (
+                      <span className={styles.errorText}>
+                        *nama harus 3-50 karakter
                       </span>
                     )}
                   </div>
@@ -225,16 +269,40 @@ function CheckoutContent() {
 
             {cart.length > 0 && (
               <footer className={styles.checkoutFooter}>
+                {error && (
+                  <p className={styles.errorText}>{error}</p>
+                )}
                 <button
                   type="button"
                   className={styles.btnKonfirmasi}
                   onClick={handleKonfirmasi}
+                  disabled={submitting}
                 >
-                  Konfirmasi
+                  {submitting ? "Mengirim..." : "Konfirmasi"}
                 </button>
               </footer>
             )}
           </div>
+
+          {peringatan && (
+            <div className={styles.overlay}>
+              <div className={styles.modalCard}>
+                <h3>Perhatian</h3>
+                <p>{peringatan}</p>
+                <button
+                  type="button"
+                  className={styles.btnModalOk}
+                  onClick={() => {
+                    const keKeranjang = peringatan.startsWith("Keranjang");
+                    setPeringatan("");
+                    if (keKeranjang) router.push("/cart");
+                  }}
+                >
+                  Sesuai
+                </button>
+              </div>
+            </div>
+          )}
 
           {showModal && (
             <div className={styles.overlay}>
@@ -250,6 +318,7 @@ function CheckoutContent() {
                         type="button"
                         className={styles.btnModalTidak}
                         onClick={() => setShowModal(false)}
+                        disabled={submitting}
                       >
                         Tidak
                       </button>
@@ -258,8 +327,9 @@ function CheckoutContent() {
                         type="button"
                         className={styles.btnModalYa}
                         onClick={handleYa}
+                        disabled={submitting}
                       >
-                        Ya
+                        {submitting ? "Mengirim..." : "Ya"}
                       </button>
                     </div>
                   </>
@@ -275,7 +345,7 @@ function CheckoutContent() {
                       className={styles.btnModalOk}
                       onClick={handleSelesai}
                     >
-                      Ok
+                      Sesuai
                     </button>
                   </>
                 )}
